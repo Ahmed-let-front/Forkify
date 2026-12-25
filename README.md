@@ -1,63 +1,92 @@
-# 🍴 Forkify v2 // Advanced Enterprise MVC Recipe Engine
+# Forkify
 
-## 💡 Original Concept & Acknowledgments
+Recipe search app built with vanilla JavaScript and an MVC architecture. Search the Forkify API, open a recipe for its ingredients and USDA calories, scale the servings, bookmark it, add it to a weekly meal plan, or send its ingredients to a shopping list.
 
-The core UI layout and application concept of Forkify are inspired by the educational resources of **Jonas Schmedtmann**. This version represents a complete structural rewrite, migrating the logic to an advanced, highly modular enterprise architecture built on modern web standards.
+![Hero](docs/hero.png)
 
----
+## Links
 
-An advanced, production-grade refactoring of the Forkify application. This architecture completely overhauls the standard blueprint, transforming it into a strict, highly optimized, and memory-safe **Model-View-Controller (MVC)** and **Object-Oriented Programming (OOP)** ecosystem built using modern development tools.
+- Live Demo: https://ahmed-let-front.github.io/Forkify/
+- Course Reference: Jonas Schmedtmann's JavaScript course. The app concept and the original UI design come from the course; the architecture, the added features and the styling were rebuilt on top of it.
 
-## ![Forkify App Hero Section](public/hero.png)
+## Features
 
+- Recipe search with pagination: results are fetched from the Forkify API and shown a page at a time, with the page count between the buttons.
+- Recipe details with servings control: changing the number of servings recalculates every ingredient quantity, using a GCD-based fraction converter so you get 3/4 cup instead of 0.75.
+- Calorie data from the USDA FoodData Central API, calculated per recipe.
+- Bookmarks: saved recipes are serialized to JSON and kept in localStorage, so they survive a reload.
+- Custom recipe upload: a form with its own validation, which structures the raw ingredient strings into objects and POSTs them to the API.
+- Shopping list: ingredients from any recipe can be pushed into a list that is also persisted in localStorage.
+- Weekly meal plan: recipes can be assigned to the next seven days and shown on a weekly calendar.
+- Sorting: search results can be ordered by cooking time or by number of ingredients.
+- Loading and feedback: skeleton loaders while data arrives, and toast messages for errors and confirmations.
+- Accessibility: aria attributes on the interactive controls.
+- Documentation: JSDoc annotations on the model and view boundaries.
 
+## Limitations and What I'd Do Next
 
-- [**Live Demo**](https://ahmed-let-front.github.io/Forkify/)
+### Known limitations
 
----
+- API keys are in the frontend: the Forkify API key and the USDA key are committed in `src/js/config.js` and ship in the bundle. The fix is a small serverless function that holds the keys and proxies the two calls, since a Vite env variable is still bundled into the client.
+- No automated tests: there is no unit or integration test suite yet. Vitest is the plan, starting with the servings scaling and the state updates.
+- No debounce or abort on search: every submit fires a request, and a slow earlier response can land after a newer one. An AbortController on the search request is the fix.
+- Pagination listeners are registered again on every search, so "next" can skip a page after a few searches. Registering them once at startup is the fix.
+- A failed USDA request stops the recipe from rendering: the calorie call needs its own try/catch so the recipe still shows without the calorie line.
+- Recipe titles from the API are inserted with `innerHTML` and are not escaped.
+- The shopping list and the meal plan can produce duplicate ids, so removing an item can remove the wrong one.
 
-## 🚀 Performance & Production Metrics
+### What I'd do next
 
- ![lightHouse](public/lighthouse.png)
-- **Google Lighthouse Score:** 💯 **400/400** (Perfect 100/100 across Performance, Accessibility, Best Practices, and SEO). 
+- Move both API keys behind a serverless function and rotate them.
+- Add the test suite, starting with the pure functions.
+- Add request cancellation and a debounce on search.
+- Split the recipe view further: it is the largest view module, and the markup builders could live next to the handlers that use them.
+- Move `convertDecimalToFraction` out of the model into `helpers.js`, so the views stop importing the model.
+- Move the meal-plan restore into the model, so the controller stops reading localStorage itself.
 
----
+## Performance
 
-## 🏗️ Architectural Overhaul & MVC Design
+![Lighthouse](docs/lighthouse.png)
 
-Unlike standard spaghetti code, this codebase has been heavily re-engineered to enforce the **Model-View-Controller (MVC)** architectural pattern. However, the standard blueprint was intentionally modified to accommodate a rigid adherence to clean code principles.
+Lighthouse on the deployed build, December 2026: 100 for Performance, Accessibility, Best Practices and SEO.
 
-![JavaScript MVC Architecture Diagram](public/forkify-architecture-recipe-loading.png)
+## Architecture
 
-### 1. The Single Responsibility Principle (SRP)
+Three layers: the views own the DOM, the model owns the state and the data, and the controller is the only place that connects them.
 
-At the core of this architectural shift is an extreme focus on the **S in SOLID**. The traditional MVC flow was restructured to break down monolithic operations into highly granular, isolated functions and private methods. Every method is strictly scoped to perform exactly one task—for example, DOM markup generation is completely decoupled from UI updating logic. This micro-level separation ensures that every piece of the codebase has exactly one reason to change, maximizing maintainability.
+| File                                                                                                            | Responsibility                                                                                           |
+| --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `src/js/main.js`                                                                                                | Entry: imports the CSS and starts the controller                                                         |
+| `src/js/model.js`                                                                                               | State, API calls, recipe parsing, bookmarks, shopping list, meal plan, localStorage sync                 |
+| `src/js/controller.js`                                                                                          | The wiring: subscribes to view events, calls the model, tells the views what to render                   |
+| `src/js/Views/View.js`                                                                                          | The shared UI object the controller calls directly: spinner, popup, skeleton results, pagination buttons |
+| `src/js/Views/` (`searchView`, `recipeView`, `Pagination`, `bookmark`, `addRecipe`, `shoppingList`, `mealPlan`) | One class per area of the screen, each owning its own markup and its own listeners                       |
+| `src/js/helpers.js`                                                                                             | The `AJAX` helper and the utilities around it                                                            |
+| `src/js/config.js`                                                                                              | API endpoints and keys                                                                                   |
 
-### 2. Selective JSDoc Type Annotations & Inline Documentation
+The view does not know what happens when a search is submitted. It exposes a handler such as `addHandlerRenderSearchRes(controlSearchResults)` and calls whatever function it is given, and the controller passes its own function in. That is the whole decoupling: a click in the view becomes a call in the controller, and the view never learns what the call does.
 
-To ensure maximum code maintainability, clear type contracts, and developer experience without overloading the codebase with redundant noise, **JSDoc annotations are strategically integrated** throughout key modules:
+`model.state` is the single source of truth: the query, the results, the page, the open recipe, the bookmarks, the shopping list and the meal plan. Nothing is read back from the DOM to answer a data question.
 
-- **Complex Data Contracts (`@typedef`):** Annotating structured objects such as recipe models, state shapes, and ingredient structures to enable IDE autocompletion and static type checking.
-- **Public API & Module Boundaries (`@param`, `@returns`):** Documenting export methods within the Model and View layers to clearly define inputs, expected return values, and async Promises.
-- **Publisher-Subscriber Handlers (`@callback`):** Clearly documenting controller handlers passed as subscribers to view event listeners, guaranteeing strict interface adherence across layers.
+Two things bend that rule today, and both are in the list below: `recipeView` and `shoppingList` import `convertDecimalToFraction` from the model, because that is where the converter lives, and the controller reads the saved meal plan out of localStorage on init.
 
-### 3. The Publisher-Subscriber Pattern
+![Architecture](docs/flowChartArc.png)
 
-To keep the `Controller` (the brain) and the `View` (the UI) completely decoupled, the application utilizes the **Publisher-Subscriber Pattern**.
+## Logic flow
 
-- The **View** acts as the _Publisher_, listening for DOM events (clicks, form submissions).
-- The **Controller** acts as the _Subscriber_, passing handler functions into the View without the View ever knowing the underlying business logic.
+Every feature follows the same chain: a DOM event, the view handler that fires, the controller function it calls, the model function that changes the state, then the view call that re-renders.
 
-### 4. State Management & Data Integrity
+![Logic flow, part 1](docs/flowChartLogic1.png)
 
-The `Model` acts as the single source of truth (`State`). All incoming API data, user bookmarks, and custom recipes are parsed, formatted, and stored in a central, immutable state object before being served to the Views.
+![Logic flow, part 2](docs/flowChartLogic2.png)
 
----
+_Two halves of the same `init()`._
 
-## ✨ Core Features & Logic Pipelines
+Every function name in these diagrams exists in the repository.
 
-### 1. Dynamic Search & Pagination Engine
+## Project structure
 
+<<<<<<< HEAD
 An asynchronous search pipeline that fetches thousands of recipes via REST API. Results are strictly paginated, featuring a clear display of the **number of pages between the pagination buttons** to ensure optimal memory allocation, rendering only a fixed number of DOM nodes at a time to prevent UI thread blocking.
 
 ### 2. Advanced Search Filtering & Sorting
@@ -166,26 +195,65 @@ git remote add origin []
 # Push to the main branch
 git branch -M main
 git push -u origin main
+=======
+```
+Forkify/
+├── docs/                  # Images used by this README
+├── public/                # Files the app itself loads
+├── src/
+│   ├── css/
+│   │   └── style.css      # Tailwind entry and custom layers
+│   └── js/
+│       ├── main.js        # Entry: imports the CSS and the controller
+│       ├── controller.js  # Wiring: handlers, model calls, view calls
+│       ├── model.js       # State, API calls, parsing, persistence
+│       ├── helpers.js     # The AJAX helper and the utilities around it
+│       ├── config.js      # API endpoints and keys
+│       └── Views/
+│           ├── View.js        # Shared UI: spinner, popup, skeleton, pagination
+│           ├── searchView.js
+│           ├── recipeView.js
+│           ├── Pagination.js
+│           ├── bookmark.js
+│           ├── addRecipe.js
+│           ├── shoppingList.js
+│           └── mealPlan.js
+├── index.html
+├── vite.config.js
+└── package.json
+>>>>>>> 6a33f17 (refactor(build): remove sourcemap configuration)
 ```
 
----
+## Tech stack
 
-## 3. Production Deployment Pipeline
+- Vanilla JavaScript, ES6 modules, no framework
+- Tailwind CSS v4, configured CSS-first
+- Vite for the dev server and the build
+- Forkify API for recipes, USDA FoodData Central for calories
+- gh-pages for deployment
 
-The application uses the gh-pages engine to build and bundle static assets dynamically:
+## Getting started
 
-```bash
-# Deploy the production build to GitHub Pages
-npm run deploy
+Node.js LTS and npm.
+
+```
+git clone https://github.com/Ahmed-let-front/Forkify.git
+cd Forkify
+npm install
 ```
 
----
+| Command           | Description                                                                      |
+| ----------------- | -------------------------------------------------------------------------------- |
+| `npm start`       | Vite dev server with hot module replacement                                      |
+| `npm run build`   | Production build to `dist/`                                                      |
+| `npm run preview` | Serves the production build locally                                              |
+| `npm run deploy`  | Runs `predeploy` (which builds), then publishes `dist/` to the `gh-pages` branch |
 
-## ⚙️ Vite Build Configuration (vite.config.js)
+## Build configuration
 
-To guarantee a high-performance build process and achieve a perfect Google Lighthouse score, a custom Vite configuration was designed to handle chunk splitting and asset hashing:
+`vite.config.js` sets the GitHub Pages base path and splits the vendor code out of the app bundle:
 
-```javascript
+```js
 import { defineConfig } from 'vite';
 import tailwindcss from '@tailwindcss/vite';
 
@@ -193,19 +261,14 @@ export default defineConfig({
   plugins: [tailwindcss()],
   base: '/Forkify/',
   build: {
-    sourcemap: false, // Disabled in production to compress build size and shield source code
+    sourcemap: false,
     rollupOptions: {
       output: {
-        // Strict file caching busting using hashes
         assetFileNames: 'assets/[name]-[hash][extname]',
         chunkFileNames: 'assets/[name]-[hash].js',
         entryFileNames: 'assets/[name]-[hash].js',
-
-        // Advanced Manual Chunk Splitting
         manualChunks(id) {
-          if (id.includes('node_modules')) {
-            return 'vendor'; // Segregates heavy external tools from core app logic
-          }
+          if (id.includes('node_modules')) return 'vendor';
         },
       },
     },
@@ -213,4 +276,25 @@ export default defineConfig({
 });
 ```
 
-## Thanks by **UIO** ❤️
+- `base` matches the GitHub Pages sub-path, so asset URLs resolve after deployment.
+- Hashed file names give long-term browser caching.
+- `manualChunks` keeps third-party code in its own bundle.
+
+## Deployment
+
+```
+npm run deploy
+```
+
+The predeploy script runs the build first, then publishes `dist/` to the `gh-pages` branch. GitHub Pages has to serve from that branch, and `base` in the config has to match the repository name.
+
+## Credits and AI collaboration
+
+- Concept and UI design: the app concept and the original UI layout come from Jonas Schmedtmann's JavaScript course. The architecture, the added features and the Tailwind styling were written on top of it.
+- AI assistance: the UI and the Tailwind CSS were built with AI assistance. The model, the controller, the state logic and the feature implementation are mine.
+
+## Author
+
+- GitHub: [Ahmed-let-front](https://github.com/Ahmed-let-front)
+- Frontend Mentor: [Ahmed Yasser](https://www.frontendmentor.io/profile/Ahmed-let-front)
+- LinkedIn: [Ahmed Yasser](https://www.linkedin.com/in/ahmed-yasser-frontend/)
