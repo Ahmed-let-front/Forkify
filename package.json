@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "author": "Ahmed Yasser",
-  "license": "ISC",
+  "license": "MIT",
   "scripts": {
     "start": "vite",
     "build": "vite build",

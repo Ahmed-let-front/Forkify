@@ -4,7 +4,6 @@ export default defineConfig({
   plugins: [tailwindcss()],
   base: '/Forkify',
   build: {
-    sourcemap: false,
     rollupOptions: {
       output: {
         assetFileNames: 'assets/[name]-[hash][extname]',
